@@ -19,8 +19,8 @@ from dataclasses import dataclass, field
 
 COMMENT = re.compile(r"^(?P<indent>[ \t]*)<!--[ \t]*rehearse\b(?P<options>[^\n]*?)(?:\n(?P<body>.*?))?-->[ \t]*$", re.M | re.S)
 LANGUAGES = {"console", "shell-session", "sh-session", "terminal"}
-OPTIONS = {"columns": int, "rows": int, "timeout": float, "setup": str, "ignore": str, "prompt": str}
-LIMITS = {"columns": (20, 500), "rows": (1, 500), "timeout": (0.1, 86_400)}
+OPTIONS = {"columns": int, "rows": int, "timeout": float, "setup": str, "ignore": str, "prompt": str, "plays": int}
+LIMITS = {"columns": (20, 500), "rows": (1, 500), "timeout": (0.1, 86_400), "plays": (1, 1000)}
 
 
 class MarkdownError(Exception):

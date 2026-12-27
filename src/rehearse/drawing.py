@@ -53,8 +53,16 @@ class Scene:
     output: list[list[Cell]]
 
 
-def draw(scenes: list[Scene], *, columns: int, rows: int | None = None, prompt: str = "$", transcript: str = "") -> str:
-    return _Drawing(columns, rows, prompt).draw(scenes, transcript)
+def draw(
+    scenes: list[Scene],
+    *,
+    columns: int,
+    rows: int | None = None,
+    prompt: str = "$",
+    plays: int | None = None,
+    transcript: str = "",
+) -> str:
+    return _Drawing(columns, rows, prompt, plays).draw(scenes, transcript)
 
 
 def escape(text: str) -> str:
@@ -74,8 +82,9 @@ def typed(line: str) -> list[Cell]:
 
 
 class _Drawing:
-    def __init__(self, columns: int, rows: int | None, prompt: str) -> None:
+    def __init__(self, columns: int, rows: int | None, prompt: str, plays: int | None) -> None:
         self.columns, self.rows, self.prompt = columns, rows, prompt
+        self.plays = f"{plays} forwards" if plays else "infinite"
         self.body: list[str] = []
         self.moments: dict[tuple, str] = {}
         """Keyframes by what they do, so that lines that appear together share them."""
@@ -172,7 +181,7 @@ class _Drawing:
                     )
                     css.append(f".{name}{{transform:translateX({distance})}}")
                     timing = "linear"
-            css.append(f".{name}{{animation:{name} {self.clock:.2f}s {timing} infinite}}")
+            css.append(f".{name}{{animation:{name} {self.clock:.2f}s {timing} {self.plays}}}")
         if self.scrolls:
             last = {when: by for when, by in self.scrolls}
             css.append(
@@ -181,7 +190,7 @@ class _Drawing:
                 + "}"
             )
             final = -self.scrolls[-1][1] * HEIGHT
-            css.append(f".up{{transform:translateY({final}px);animation:up {self.clock:.2f}s step-end infinite}}")
+            css.append(f".up{{transform:translateY({final}px);animation:up {self.clock:.2f}s step-end {self.plays}}}")
         return "\n".join(css)
 
     # ── how it looks ──────────────────────────────────────────────────────────────────
