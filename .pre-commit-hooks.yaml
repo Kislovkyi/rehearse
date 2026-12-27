@@ -1,0 +1,6 @@
+- id: rehearse
+  name: rehearse
+  description: Runs the terminal examples in your README and writes the current output into them
+  entry: rehearse
+  language: python
+  files: README\.md$

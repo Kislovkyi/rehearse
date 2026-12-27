@@ -1,0 +1,16 @@
+name: rehearse
+description: Fails when a terminal example in your README no longer shows what really happens
+branding:
+  icon: terminal
+  color: purple
+inputs:
+  files:
+    description: Markdown files with examples
+    default: README.md
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: pipx run --spec "$GITHUB_ACTION_PATH" rehearse --check $FILES
+      env:
+        FILES: ${{ inputs.files }}
