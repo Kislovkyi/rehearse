@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rehearse"
+version = "1.0.0"
+description = "Runs the terminal examples in your README again, so they always show what really happens"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Illia Kyslovskyi" }]
+dependencies = []
+
+[project.scripts]
+rehearse = "rehearse.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pyte>=0.8", "ruff>=0.9"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rehearse"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
