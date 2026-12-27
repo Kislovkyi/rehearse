@@ -36,6 +36,23 @@ def test_a_command_that_never_ends():
         run(["sleep 60"], timeout=0.3)
 
 
+def test_every_command_has_its_own_time():
+    assert outputs("sleep 0.4", "sleep 0.4", "echo done", timeout=0.7)[-1] == "done\n"
+
+
+def test_messages_of_the_shell_look_like_at_home():
+    missing, folder, inner = outputs("does_not_exist", "cd /does_not_exist", "bash -c does_not_exist")
+    assert missing == "bash: does_not_exist: command not found\n"
+    assert folder == "bash: cd: /does_not_exist: No such file or directory\n"
+    assert inner == "bash: line 1: does_not_exist: command not found\n"
+
+
+def test_the_language_does_not_depend_on_the_machine(monkeypatch):
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert outputs("echo $LC_ALL $GITHUB_ACTIONS")[0].endswith(".UTF-8\n")
+
+
 def test_a_command_that_closes_the_shell():
     with pytest.raises(SessionError, match="the shell ended during: exit 3"):
         run(["echo a", "exit 3", "echo b"])

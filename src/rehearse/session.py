@@ -12,6 +12,7 @@ import shlex
 import signal
 import struct
 import subprocess
+import sys
 import termios
 import time
 from dataclasses import dataclass
@@ -19,6 +20,11 @@ from pathlib import Path
 
 MARK = re.compile(r"\x1b\]7777;(\d+);(\d*)\x07")
 """Printed before and after every command, so that their output can be told apart. Terminals ignore it."""
+
+
+NAME = "rehearse-bash"
+OURS = re.compile(rf"{NAME}(?:: (?:eval: )?line \d+)?")
+"""bash puts its name and the line in front of its messages. The line is one of our script, not of the example."""
 
 
 class SessionError(Exception):
@@ -56,15 +62,18 @@ def run(
         "GIT_PAGER": "cat",
         "PYTHONUNBUFFERED": "1",
     }
-    # these two would turn off the colours that people see in their own terminal
-    environment.pop("NO_COLOR", None)
-    environment.pop("CI", None)
+    # the first two would turn off the colours that people see in their own terminal,
+    # and with the last one some programs write notes for GitHub into their output
+    for name in ("NO_COLOR", "CI", "GITHUB_ACTIONS"):
+        environment.pop(name, None)
+    # the same language and the same order of file names on every machine
+    environment["LC_ALL"] = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
 
     ours, theirs = pty.openpty()
     fcntl.ioctl(theirs, termios.TIOCSWINSZ, struct.pack("HHHH", 50, columns, 0, 0))
     try:
         process = subprocess.Popen(
-            ["bash", "--noprofile", "--norc", "-c", "\n".join(script)],
+            ["bash", "--noprofile", "--norc", "-c", "\n".join(script), NAME],
             stdin=subprocess.DEVNULL,
             stdout=theirs,
             stderr=theirs,
@@ -79,7 +88,7 @@ def run(
         os.close(theirs)
 
     try:
-        output = _read(ours, process, time.monotonic() + timeout)
+        output = _read(ours, process, timeout)
     finally:
         os.close(ours)
         with contextlib.suppress(ProcessLookupError, PermissionError):
@@ -91,8 +100,8 @@ def run(
     return _split(commands, output)
 
 
-def _read(terminal: int, process: subprocess.Popen, until: float) -> str | None:
-    data = b""
+def _read(terminal: int, process: subprocess.Popen, timeout: float) -> str | None:
+    data, until = bytearray(), time.monotonic() + timeout
     while True:
         ready, _, _ = select.select([terminal], [], [], 0.05)
         if ready:
@@ -103,6 +112,8 @@ def _read(terminal: int, process: subprocess.Popen, until: float) -> str | None:
             if not chunk:
                 break
             data += chunk
+            if b"\x1b]7777;" in data[-len(chunk) - 6 :]:
+                until = time.monotonic() + timeout  # the next command has its own time
         elif process.poll() is not None:
             break  # a process in the background may keep the terminal open
         if time.monotonic() > until:
@@ -118,5 +129,6 @@ def _split(commands: list[str], output: str) -> list[Result]:
         if len(mine) < 2:
             last = output[mine[0].end() if mine else 0 :].strip()
             raise SessionError(f"the shell ended during: {command}" + (f"\n{last}" if last else ""))
-        results.append(Result(command, output[mine[0].end() : mine[1].start()], int(mine[1][2])))
+        text = OURS.sub("bash", output[mine[0].end() : mine[1].start()])
+        results.append(Result(command, text, int(mine[1][2])))
     return results

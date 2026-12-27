@@ -6,10 +6,11 @@ animations decide when it can be seen. Without animations the finished session i
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from xml.sax.saxutils import escape
+from xml.sax import saxutils
 
-from .screen import WIDE, Cell, Style
+from .screen import WIDE, Cell, Style, cells
 
 FONT = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace"
 SIZE = 14
@@ -34,6 +35,9 @@ DARK = {
     "#747d90 #ff928c #9adf9c #f2cb7e #9cc0ff #e8abf0 #8adfe7 #ffffff",
 }
 
+ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+"""These characters cannot be in an XML file at all, not even escaped."""
+
 TYPING = 0.055  # seconds for a character
 START = 0.7
 THINKING = 0.45  # between the last key and the first line of output
@@ -53,6 +57,22 @@ def draw(scenes: list[Scene], *, columns: int, rows: int | None = None, prompt: 
     return _Drawing(columns, rows, prompt).draw(scenes, transcript)
 
 
+def escape(text: str) -> str:
+    return saxutils.escape(ILLEGAL.sub("\ufffd", text))
+
+
+def typed(line: str) -> list[Cell]:
+    row: list[Cell] = []
+    for character in line.expandtabs(4):
+        width = cells(character)
+        if width == 0 and row:
+            at = -1 if row[-1] != WIDE else -2
+            row[at] = (row[at][0] + character, Style())
+        else:
+            row += [(character, Style()), WIDE][: max(width, 1)]
+    return row
+
+
 class _Drawing:
     def __init__(self, columns: int, rows: int | None, prompt: str) -> None:
         self.columns, self.rows, self.prompt = columns, rows, prompt
@@ -70,10 +90,12 @@ class _Drawing:
             for i, line in enumerate(scene.lines):
                 prompt = f"{self.prompt if i == 0 else '>'} "
                 # what does not fit goes on in the next row, without a prompt
-                room = self.columns - len(prompt)
-                self._type(prompt, line[:room], pause=0.5 if self.y else 0)
-                for at in range(room, len(line), self.columns):
-                    self._type("", line[at : at + self.columns])
+                room, rest = self.columns - len(prompt), typed(line)
+                pause = 0.5 if self.y else 0
+                while rest or prompt:
+                    end = room - 1 if rest[room : room + 1] == [WIDE] else room
+                    self._type(prompt, rest[:end], pause)
+                    rest, room, prompt, pause = rest[end:], self.columns, "", 0
             self.clock += THINKING
             for j, row in enumerate(scene.output):
                 self._line(self._row(row), self.clock + min(j * LINE, 1.2))
@@ -89,11 +111,10 @@ class _Drawing:
         self.body.append(f'<g class="{self._from(when)}" transform="translate(0 {self.y * HEIGHT})">{content}</g>')
         self.y += 1
 
-    def _type(self, prompt: str, command: str, pause: float = 0) -> None:
+    def _type(self, prompt: str, cells: list[Cell], pause: float = 0) -> None:
         """A cover with a cursor at its edge slides off the command, one character after the other."""
         appears = self.clock if self.y else 0
         start = self.clock + pause
-        cells = [(c, Style()) for c in command]
         end = start + len(cells) * TYPING
         slide, blink = self._slide(start, end, len(cells)), self._between(appears, end + THINKING * 0.6)
         x = PADDING + len(prompt) * WIDTH
