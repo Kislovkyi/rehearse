@@ -1,0 +1,7 @@
+$ ./hello world
+Hello, world!
+$ ./hello
+usage: hello <name>
+$ git commit -am "Greet people by name"
+[main 7f3c2a1] Greet people by name
+ 1 file changed, 1 insertion(+), 1 deletion(-)

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rehearse: is your README still telling the truth?</title>
+    <meta name="description" content="Runs the terminal examples in your README again, so they always show what really happens. And it draws them.">
+    <meta name="theme-color" content="#8f1f55">
+    <meta property="og:image" content="https://kislovkyi.github.io/rehearse/preview.png">
+    <link rel="icon" href="icon.svg">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="house">
+      <div class="valance">
+        <header>
+          <p class="name">rehearse</p>
+          <a href="https://github.com/Kislovkyi/rehearse">Code on GitHub</a>
+        </header>
+        <h1>Is your README still telling the truth?</h1>
+      </div>
+      <div class="stage">
+        <div class="curtain left"></div>
+        <img src="demo.svg" width="590" height="508" alt="rehearse finds an example in a README that is out of date, updates it and is content with it afterwards">
+        <div class="curtain right"></div>
+      </div>
+    </div>
+
+    <main>
+      <section class="how">
+        <p>You wrote the example once, and then the program changed. rehearse runs the commands in your README again, in a real terminal, and writes down what they say today. In your build it does the opposite: it changes nothing and fails when an example is wrong.</p>
+        <pre><code>&lt;!-- rehearse docs/demo.svg --&gt;
+```console
+$ ./hello world
+Hello, world!
+```</code></pre>
+      </section>
+
+      <section class="draw">
+        <h2>Draw a session</h2>
+        <p>Paste something from your terminal. Lines that start with $ are typed, the rest is output. The page runs the same Python code as the program, and what you paste stays here.</p>
+        <div class="desk">
+          <div>
+            <label for="session">Session</label>
+            <textarea id="session" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          </div>
+          <div>
+            <p class="label">Drawing</p>
+            <img id="drawing" src="sample.svg" alt="The session as a drawing">
+            <p id="state" role="status"></p>
+            <a id="save" class="button" href="sample.svg" download="demo.svg">Save the drawing</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>For your own README: <a href="https://github.com/Kislovkyi/rehearse#use-it">how to install it</a>, and one line for GitHub Actions.</p>
+    </footer>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

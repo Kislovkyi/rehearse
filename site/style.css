@@ -1,0 +1,217 @@
+@font-face {
+  font-family: Bowlby;
+  src: url(bowlby.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: Mono;
+  src: url(mono.woff2) format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --velvet: #a3245f;
+  --fold: #841a4b;
+  --deep: #65123a;
+  --dark: #1c0a15; /* the stage before the light goes on */
+  --light: #ffe1ee;
+  --paper: #fff4f8;
+  --ink: #2c0f1f;
+  --quiet: #7a4a62;
+  --folds: repeating-linear-gradient(90deg, var(--fold) 0, var(--velvet) 1.1rem, #b22d6b 1.5rem, var(--velvet) 1.9rem, var(--fold) 2.7rem, var(--deep) 3rem, var(--fold) 3.2rem);
+
+  background: var(--paper);
+  color: var(--ink);
+  font: 450 1.0625rem/1.6 Mono, ui-monospace, Menlo, Consolas, monospace;
+  font-variant-ligatures: none; /* <!-- must stay <!-- */
+  -webkit-text-size-adjust: 100%;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  --side: clamp(1rem, 5vw, 4.5rem);
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 3px solid var(--velvet);
+  outline-offset: 3px;
+}
+
+/* ── the theatre ── */
+.house {
+  overflow: hidden;
+  background: var(--dark);
+}
+.valance {
+  position: relative;
+  z-index: 2;
+  padding: 1.1rem var(--side) 3.4rem;
+  background: var(--folds);
+  color: var(--light);
+  /* a hem of round swags */
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 2.2rem) no-repeat,
+    radial-gradient(50% 100% at 50% 0, #000 98%, #0000) 50% 100% / 9.6rem 2.25rem repeat-x;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.name {
+  margin: 0;
+  font: 400 1.3rem/1 Bowlby, Impact, sans-serif;
+}
+h1 {
+  max-width: 15em;
+  margin: clamp(1.4rem, 5vh, 3rem) auto 0;
+  font: 400 clamp(2rem, 5vw, 4.1rem) / 1.04 Bowlby, Impact, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+}
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: clamp(1.6rem, 4vh, 2.6rem) var(--side) clamp(2.5rem, 7vh, 4rem);
+  background: radial-gradient(60% 90% at 50% 40%, #5a2743, var(--dark));
+}
+.stage img {
+  width: min(100%, 42rem);
+  height: auto;
+}
+.curtain {
+  position: absolute;
+  z-index: 1;
+  top: -3rem;
+  bottom: 0;
+  width: max(6.4rem, calc(50vw - 27rem));
+  background: var(--folds);
+}
+.left {
+  left: 0;
+  border-radius: 0 0 5rem 0;
+}
+.right {
+  right: 0;
+  border-radius: 0 0 0 5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .curtain {
+    animation: open 1.5s 0.25s cubic-bezier(0.6, 0, 0.2, 1) backwards;
+  }
+  @keyframes open {
+    from {
+      width: 50.5vw;
+      border-radius: 0;
+    }
+  }
+}
+@media (max-width: 62rem) {
+  .curtain {
+    width: 0;
+  }
+}
+
+/* ── the text ── */
+main,
+footer {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 var(--side);
+}
+p {
+  margin: 0;
+}
+.how {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem 4rem;
+  align-items: center;
+  padding: clamp(2.5rem, 8vh, 5rem) 0;
+}
+pre {
+  margin: 0;
+  padding: 1.1rem 1.3rem;
+  overflow-x: auto;
+  border-radius: 0.4rem;
+  background: #ffe0ec;
+  font: inherit;
+}
+code {
+  font: inherit;
+}
+h2 {
+  margin: 0 0 0.6rem;
+  font: 400 clamp(1.6rem, 3vw, 2.4rem) / 1.1 Bowlby, Impact, sans-serif;
+}
+.draw > p {
+  max-width: 48rem;
+}
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 1.5rem 2.5rem;
+  margin-top: 1.75rem;
+}
+label,
+.label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-weight: 700;
+}
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 21rem;
+  padding: 1rem 1.1rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.4rem;
+  background: #fff;
+  color: inherit;
+  font: 450 0.9375rem/1.55 Mono, ui-monospace, monospace;
+  white-space: pre;
+  resize: vertical;
+}
+#drawing {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+#state {
+  min-height: 1.6em;
+  margin-top: 0.6rem;
+  color: var(--quiet);
+}
+.button {
+  display: inline-block;
+  margin-top: 0.6rem;
+  padding: 0.7rem 1.3rem;
+  border-radius: 0.4rem;
+  background: var(--velvet);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button:hover {
+  background: var(--deep);
+}
+footer {
+  padding-block: clamp(3rem, 9vh, 5rem) 3rem;
+}
+@media (max-width: 48rem) {
+  .how,
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  textarea {
+    min-height: 15rem;
+    font-size: 1rem; /* smaller, and iPhones zoom in */
+  }
+}
