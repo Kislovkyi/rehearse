@@ -7,10 +7,12 @@ cp site/{index.html,style.css,main.js,icon.svg,sample.txt,preview.png} docs/demo
 
 packages=$(mktemp -d)
 trap 'rm -rf "$packages"' EXIT
-npm install --silent --no-audit --no-fund --prefix "$packages" pyodide@314.0.8 @fontsource/bowlby-one@6 @fontsource-variable/jetbrains-mono@5
+npm install --silent --no-audit --no-fund --prefix "$packages" pyodide@314.0.8 @fontsource/ibm-plex-sans@6 @fontsource/ibm-plex-mono@6
 cp "$packages"/node_modules/pyodide/{pyodide.mjs,pyodide.asm.mjs,pyodide.asm.wasm,python_stdlib.zip,pyodide-lock.json} dist/pyodide/
-cp "$packages"/node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2 dist/bowlby.woff2
-cp "$packages"/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2 dist/mono.woff2
+fonts="$packages"/node_modules/@fontsource
+cp "$fonts"/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2 dist/plex.woff2
+cp "$fonts"/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2 dist/plex-bold.woff2
+cp "$fonts"/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2 dist/plex-mono.woff2
 
 PYTHONPATH=src python3 - <<'PY'
 import re
