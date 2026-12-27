@@ -63,14 +63,15 @@ They go into the comment, like `<!-- rehearse docs/demo.svg columns=60 -->`.
 | `ignore="\d+ ms"` | a regular expression for what is different every time |
 | `timeout=60` | seconds until a command counts as stuck |
 | `prompt="%"` | only in the drawing |
+| `plays=1` | the drawing plays once and stops at the end, instead of starting again |
 
 ## How it works
 
 - **One shell, one terminal.** All commands of a block run in the same bash, on a pseudo terminal, so programs show their colours and `cd` works. An invisible mark before and after each command tells their output apart. See [session.py](src/rehearse/session.py).
-- **What you see, not what was printed.** Progress bars rewrite their line. The output goes through a small terminal emulator, and only what is left on the screen counts. The tests compare it with [pyte](https://github.com/selectel/pyte) on hundreds of random sequences. See [screen.py](src/rehearse/screen.py).
+- **What you see, not what was printed.** Progress bars rewrite their line. The output goes through a small terminal emulator, and only what is left on the screen counts. The tests compare every cell, colours included, with [pyte](https://github.com/selectel/pyte) on hundreds of random sequences. See [screen.py](src/rehearse/screen.py).
 - **No frames and no script in the drawing.** Every line is in the file once. A cover slides off the command while it is typed, and CSS decides when a line appears. See [drawing.py](src/rehearse/drawing.py).
 
-It is made for programs that print something and end. Editors and other programs that take over the whole screen do not work.
+It is made for programs that print something and end. Programs that wait for keys, like editors, get none.
 
 ## License
 

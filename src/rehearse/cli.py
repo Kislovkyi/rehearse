@@ -101,8 +101,8 @@ def play(example: Example, path: Path, *, check: bool) -> bool:
         target = path.parent / example.drawing
         old = target.read_text(encoding="utf-8") if target.exists() else ""
         transcript = write(fresh).rstrip()
-        settings = {"columns": columns, "rows": example.options.get("rows"), "prompt": example.options.get("prompt", "$")}
-        new = draw(scenes, transcript=transcript, **settings)
+        settings = {name: example.options[name] for name in ("rows", "prompt", "plays") if name in example.options}
+        new = draw(scenes, columns=columns, transcript=transcript, **settings)
         if not same(recorded(old), transcript, example.ignore):
             if not example.block:
                 report(path, example, recorded(old) + "\n" if old else "", transcript + "\n", check)

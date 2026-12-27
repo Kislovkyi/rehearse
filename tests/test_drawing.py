@@ -62,3 +62,21 @@ def test_height_is_limited_by_rows():
     assert height(tall) - height(short) == (11 - 4) * 21
     assert "@keyframes up" in short
     assert "@keyframes up" not in tall
+
+
+def test_wide_characters_in_commands_take_two_cells():
+    svg = draw([scene("echo 日本語")], columns=40)
+    (text,) = [t for t in ElementTree.fromstring(svg).iter(f"{SVG}text") if t.text == "echo 日本語"]
+    assert float(text.get("textLength")) == pytest.approx(11 * 8.4)
+    assert texts(draw([scene("日本語日本語")], columns=9)) == ["$", "日本語", "日本語", "$"]
+
+
+def test_characters_that_xml_does_not_know():
+    svg = draw([scene("a\uffffb", "\ufffe")], columns=40, transcript="$ a\uffffb\n\ufffe\x00")
+    assert texts(svg) == ["$", "a\ufffdb", "\ufffd", "$"]
+
+
+def test_a_drawing_can_play_once():
+    svg = draw([scene("seq", "1\n2\n3")], columns=20, rows=2, plays=1)
+    assert "step-end 1 forwards" in svg
+    assert re.findall(r"animation:(\w+) [^}]*infinite", svg) == ["b"]  # only the cursor blinks on
