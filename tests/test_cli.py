@@ -1,0 +1,71 @@
+import pytest
+
+from rehearse.cli import main, recorded
+
+
+@pytest.fixture
+def readme(tmp_path):
+    def create(text: str):
+        path = tmp_path / "README.md"
+        path.write_text(text)
+        return path
+
+    return create
+
+
+def block(commands: str, options: str = "") -> str:
+    return f"<!-- rehearse {options}-->\n```console\n{commands}\n```\n"
+
+
+def test_update_then_check(readme, capsys):
+    path = readme(block("$ echo now\nbefore", "docs/a.svg "))
+    assert main(["--check", str(path)]) == 1
+    assert "-before" in capsys.readouterr().out
+    assert "before" in path.read_text()  # a check changes nothing
+    assert not (path.parent / "docs/a.svg").exists()
+
+    assert main([str(path)]) == 0
+    assert path.read_text() == block("$ echo now\nnow", "docs/a.svg ")
+    assert recorded((path.parent / "docs/a.svg").read_text()) == "$ echo now\nnow"
+    assert main(["--check", str(path)]) == 0
+
+
+def test_a_drawing_can_be_out_of_date(readme):
+    path = readme("<!-- rehearse a.svg\n$ cat number\n-->\n")
+    (path.parent / "number").write_text("1")
+    assert main([str(path)]) == 0
+    assert main(["--check", str(path)]) == 0
+    (path.parent / "number").write_text("2 < 3")
+    assert main(["--check", str(path)]) == 1
+    assert main([str(path)]) == 0
+    assert recorded((path.parent / "a.svg").read_text()) == "$ cat number\n2 < 3"
+
+
+def test_what_always_changes_can_be_ignored(readme):
+    path = readme(block("$ echo done in $RANDOM ms\ndone in 7 ms", r'a.svg ignore="\d+ ms" '))
+    assert main([str(path)]) == 0
+    drawing = (path.parent / "a.svg").read_text()
+    text = path.read_text()
+    assert "in 7 ms" in text  # good enough, so it stays
+    assert main(["--check", str(path)]) == 0
+    assert main([str(path)]) == 0
+    assert path.read_text() == text
+    assert (path.parent / "a.svg").read_text() == drawing
+
+
+def test_colours_are_only_in_the_drawing(readme):
+    path = readme(block(r"$ printf '\033[31mred\033[0m\n'", "a.svg "))
+    main([str(path)])
+    assert path.read_text() == block("$ printf '\\033[31mred\\033[0m\\n'\nred", "a.svg ")
+    assert 'class="p1"' in (path.parent / "a.svg").read_text()
+
+
+def test_mistakes_have_a_line_number(readme, capsys):
+    path = readme("# x\n\n<!-- rehearse -->\n")
+    assert main([str(path)]) == 2
+    assert f"{path}:3: there is no console block" in capsys.readouterr().err
+
+
+def test_a_file_without_examples(readme, capsys):
+    assert main([str(readme("# x\n"))]) == 0
+    assert "no examples" in capsys.readouterr().out
