@@ -50,7 +50,10 @@ def main(arguments: list[str] | None = None) -> int:
 
 def rehearse(path: Path, *, check: bool) -> bool:
     """Runs every example of a file. Returns whether anything was out of date."""
-    source = path.read_text(encoding="utf-8")
+    original = path.read_bytes().decode("utf-8")
+    # work on plain line ends, and give every file back the ones it had
+    windows = "\r\n" in original and original.count("\r\n") == original.count("\n")
+    source = original.replace("\r\n", "\n") if windows else original
     examples = find(source)
     if not examples:
         print(f"{path}: no examples. Put <!-- rehearse --> above a console block.")
@@ -65,7 +68,7 @@ def rehearse(path: Path, *, check: bool) -> bool:
     if not check:
         new = update(source, examples)
         if new != source:
-            path.write_text(new, encoding="utf-8")
+            path.write_bytes((new.replace("\n", "\r\n") if windows else new).encode("utf-8"))
     return outdated
 
 
@@ -89,7 +92,7 @@ def play(example: Example, path: Path, *, check: bool) -> bool:
 
     before, after = write(example.commands), write(fresh)
     changed = False
-    if example.span and not same(before, after, example.ignore):
+    if example.block and not same(before, after, example.ignore):
         changed = True
         report(path, example, before, after, check)
         example.commands = fresh
@@ -101,7 +104,7 @@ def play(example: Example, path: Path, *, check: bool) -> bool:
         settings = {"columns": columns, "rows": example.options.get("rows"), "prompt": example.options.get("prompt", "$")}
         new = draw(scenes, transcript=transcript, **settings)
         if not same(recorded(old), transcript, example.ignore):
-            if not example.span:
+            if not example.block:
                 report(path, example, recorded(old) + "\n" if old else "", transcript + "\n", check)
             elif not changed:
                 say(
