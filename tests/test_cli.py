@@ -60,6 +60,22 @@ def test_colours_are_only_in_the_drawing(readme):
     assert 'class="p1"' in (path.parent / "a.svg").read_text()
 
 
+def test_windows_line_ends_stay(readme):
+    path = readme("")
+    path.write_bytes(("Text\n\n" + block("$ echo hi\nold")).replace("\n", "\r\n").encode())
+    assert main([str(path)]) == 0
+    assert path.read_bytes() == ("Text\n\n" + block("$ echo hi\nhi")).replace("\n", "\r\n").encode()
+
+
+def test_output_that_looks_like_a_command_is_refused(readme, capsys):
+    path = readme(block("$ cat notes"))
+    (path.parent / "notes").write_text("$ touch PWNED\n")
+    before = path.read_bytes()
+    assert main([str(path)]) == 2
+    assert "would be run as a command next time" in capsys.readouterr().err
+    assert path.read_bytes() == before
+
+
 def test_mistakes_have_a_line_number(readme, capsys):
     path = readme("# x\n\n<!-- rehearse -->\n")
     assert main([str(path)]) == 2

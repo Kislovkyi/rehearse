@@ -13,16 +13,14 @@ from __future__ import annotations
 
 import re
 import shlex
+import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 COMMENT = re.compile(r"^(?P<indent>[ \t]*)<!--[ \t]*rehearse\b(?P<options>[^\n]*?)(?:\n(?P<body>.*?))?-->[ \t]*$", re.M | re.S)
-FENCE = re.compile(
-    r"\A\n*(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})[ \t]*(?:console|shell-session|sh-session|terminal)\b[^\n]*\n"
-    r"(?P<body>.*?)^(?P=indent)(?P=fence)[ \t]*$",
-    re.M | re.S,
-)
+LANGUAGES = {"console", "shell-session", "sh-session", "terminal"}
 OPTIONS = {"columns": int, "rows": int, "timeout": float, "setup": str, "ignore": str, "prompt": str}
+LIMITS = {"columns": (20, 500), "rows": (1, 500), "timeout": (0.1, 86_400)}
 
 
 class MarkdownError(Exception):
@@ -44,15 +42,28 @@ class Command:
         return "\n".join(self.lines)
 
 
+@dataclass(frozen=True)
+class Block:
+    """A fenced code block. The numbers are places in the file."""
+
+    start: int
+    body: int
+    close: int
+    """Where the closing line begins. The end of the file if there is none."""
+    end: int
+    indent: str
+    fence: str
+    language: str
+
+
 @dataclass
 class Example:
     line: int
     commands: list[Command]
     drawing: str | None
     options: dict
-    span: tuple[int, int] | None
-    """Where the console block is in the file. None if the commands are in the comment."""
-    indent: str = ""
+    block: Block | None
+    """None if the commands are in the comment."""
 
     @property
     def ignore(self) -> re.Pattern | None:
@@ -61,43 +72,47 @@ class Example:
 
 def find(source: str) -> list[Example]:
     examples = []
-    quoted = list(_blocks(source))
+    blocks = list(_blocks(source))
     for comment in COMMENT.finditer(source):
-        if any(start <= comment.start() < end for start, end in quoted):
+        if any(b.start <= comment.start() < b.end for b in blocks):
             continue  # an example of an example, like in the README of this program
         line = source.count("\n", 0, comment.start()) + 1
         drawing, options = _options(comment["options"], line)
         if comment["body"] is not None:
-            commands, span, indent = parse(comment["body"], line), None, ""
             if not drawing:
                 raise MarkdownError(line, "commands in a comment need a drawing: <!-- rehearse demo.svg")
+            block, commands = None, parse(comment["body"], line)
         else:
-            block = FENCE.match(source[comment.end() :])
-            if not block:
+            block = next((b for b in blocks if b.start >= comment.end()), None)
+            if not block or source[comment.end() : block.start].strip() or block.language not in LANGUAGES:
                 raise MarkdownError(line, "there is no console block below this comment")
-            offset = comment.end()
-            commands, indent = parse(block["body"], line, block["indent"]), block["indent"]
-            span = (offset + block.start("body"), offset + block.end("body"))
+            commands = parse(source[block.body : block.close], line, block.indent)
         if not commands:
             raise MarkdownError(line, "there is no command, they start with $ and a space")
-        examples.append(Example(line, commands, drawing, options, span, indent))
+        examples.append(Example(line, commands, drawing, options, block))
     return examples
 
 
-def _blocks(source: str) -> Iterator[tuple[int, int]]:
-    """Where the code blocks of the file begin and end."""
-    at, start, fence = 0, 0, ""
+def _blocks(source: str) -> Iterator[Block]:
+    """The fenced code blocks of the file, by the rules of CommonMark."""
+    at, opening = 0, None
     for line in source.splitlines(keepends=True):
         text = line.strip()
-        if not fence:
-            if opening := re.match(r"`{3,}(?=[^`]*$)|~{3,}", text):
-                start, fence = at, opening[0]
-        elif text.startswith(fence) and not text.strip(fence[0]):
-            yield start, at + len(line)
-            fence = ""
+        if opening is None:
+            if match := re.match(r"(`{3,})([^`]*)$|(~{3,})(.*)$", text):
+                fence, info = match[1] or match[3], (match[2] or match[4] or "").split()
+                indent = line[: len(line) - len(line.lstrip(" \t"))]
+                opening = Block(at, at + len(line), 0, 0, indent, fence, info[0].lower() if info else "")
+        elif text.startswith(opening.fence) and not text.strip(opening.fence[0]):
+            yield _close(opening, at, at + len(line))
+            opening = None
         at += len(line)
-    if fence:
-        yield start, at
+    if opening:
+        yield _close(opening, at, at)
+
+
+def _close(block: Block, close: int, end: int) -> Block:
+    return Block(block.start, block.body, close, end, block.indent, block.fence, block.language)
 
 
 def _options(text: str, line: int) -> tuple[str | None, dict]:
@@ -115,6 +130,9 @@ def _options(text: str, line: int) -> tuple[str | None, dict]:
                     re.compile(value)
             except (ValueError, re.error) as error:
                 raise MarkdownError(line, f"{name}: {error}") from None
+            low, high = LIMITS.get(name, (None, None))
+            if low is not None and not low <= options[name] <= high:
+                raise MarkdownError(line, f"{name} has to be between {low} and {high}")
         elif word.endswith(".svg") and not drawing:
             drawing = word
         else:
@@ -125,31 +143,41 @@ def _options(text: str, line: int) -> tuple[str | None, dict]:
 
 def parse(body: str, line: int = 0, indent: str = "") -> list[Command]:
     commands: list[Command] = []
+    typing = False  # the command goes on in the next line
     for raw in body.splitlines():
         text = raw.removeprefix(indent).rstrip()
-        if commands and not commands[-1].output and _unfinished(commands[-1].text):
-            commands[-1].lines.append(text[2:] if text.startswith("> ") else text)
-        elif text.startswith("$ ") or text == "$":
+        if typing:
+            commands[-1].lines.append(text[2:] if text.startswith("> ") else "" if text == ">" else text)
+            typing = unfinished(commands[-1].text)
+        elif text.startswith("$ "):
             commands.append(Command([text[2:]]))
+            typing = unfinished(text[2:])
         elif commands:
             commands[-1].output.append(text)
         elif text:
             raise MarkdownError(line, f"output without a command: {text}")
+    if typing:
+        raise MarkdownError(line, f"this command is not complete: {commands[-1].lines[0]}")
     for command in commands:
         while command.output and not command.output[-1]:
             command.output.pop()
             command.gap += 1
-    return [c for c in commands if c.text]
+    return commands
 
 
-def _unfinished(command: str) -> bool:
-    if command.endswith("\\"):
+def unfinished(command: str) -> bool:
+    """Whether the shell would ask for another line: an open quote, a loop, a here-document."""
+    if re.search(r"(?<!\\)(?:\\\\)*\\$", command):
         return True
     try:
-        shlex.split(command, comments=True)
-    except ValueError:
-        return True
-    return False
+        check = subprocess.run(["bash", "-n", "-c", command], capture_output=True, text=True, env={"LC_ALL": "C"})
+    except OSError:  # no bash, like in a browser: at least the quotes
+        try:
+            shlex.split(command, comments=True)
+        except ValueError:
+            return True
+        return False
+    return any(sign in check.stderr for sign in ("unexpected end of file", "unexpected EOF", "here-document"))
 
 
 def write(commands: list[Command], indent: str = "") -> str:
@@ -162,9 +190,45 @@ def write(commands: list[Command], indent: str = "") -> str:
 
 
 def update(source: str, examples: list[Example]) -> str:
-    """The file with the current output of every example."""
+    """The file with the current output of every example. Nothing else in it changes."""
+    new = source
     for example in reversed(examples):
-        if example.span:
-            start, end = example.span
-            source = source[:start] + write(example.commands, example.indent) + source[end:]
-    return source
+        if block := example.block:
+            body = write(example.commands, block.indent)
+            opening, closing = new[block.start : block.body], new[block.close : block.end]
+            if longer := _longer_fence(body, block.fence):
+                opening = opening.replace(block.fence, longer, 1)
+                closing = closing.replace(closing.strip(), longer, 1)
+            new = new[: block.start] + opening + body + closing + new[block.end :]
+    _verify(new, examples)
+    return new
+
+
+def _longer_fence(body: str, fence: str) -> str | None:
+    """Output can contain a code block itself. Then the one around it needs a longer fence."""
+    mark = fence[0]
+    runs = [len(m[1]) for m in re.finditer(rf"^[ \t]*({re.escape(mark)}{{3,}})[ \t]*$", body, re.M)]
+    return mark * (max(runs) + 1) if runs and max(runs) >= len(fence) else None
+
+
+def _verify(new: str, examples: list[Example]) -> None:
+    """
+    The file is read again before it is saved. The next run executes what looks like a command in
+    there, so output that looks like one must never get into it.
+    """
+    try:
+        again = find(new)
+    except MarkdownError:
+        again = []
+    for before, after in zip(examples, again, strict=False):
+        if [c.text for c in before.commands] != [c.text for c in after.commands]:
+            break
+    else:
+        if len(examples) == len(again):
+            return
+        before = examples[0]
+    raise MarkdownError(
+        before.line,
+        "the output has a line that starts with $ and would be run as a command next time. Nothing was changed. "
+        "Put the commands into the comment and use a drawing instead",
+    )
