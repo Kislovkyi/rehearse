@@ -37,6 +37,13 @@ def test_every_class_that_is_used_has_a_rule():
             assert f".{name}{{" in style, name
 
 
+def test_fixed_colours_win_over_the_theme():
+    svg = draw([scene("x", "\x1b[48;5;223;38;5;16m 1\x1b[0m")], columns=40)
+    (text,) = [t for t in ElementTree.fromstring(svg).iter(f"{SVG}text") if t.text == "1"]
+    assert text.get("style") == "fill:#000000"  # not an attribute, the style sheet has a rule for all text
+    assert 'style="fill:#ffd7af" d="M' in svg
+
+
 def test_columns_line_up_in_any_font():
     svg = draw([scene("x", "ab日本c")], columns=40)
     (text,) = [t for t in ElementTree.fromstring(svg).iter(f"{SVG}text") if t.text == "ab日本c"]

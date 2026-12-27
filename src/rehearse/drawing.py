@@ -221,7 +221,7 @@ class _Drawing:
         elif colour == "text":
             names.append("t")
         elif colour:
-            style = f' fill="{colour}"'
+            style = f' style="fill:{colour}"'  # an attribute would lose against the rule for all text
         return (f'class="{" ".join(names)}"' if names else "") + style
 
     def _file(self, transcript: str) -> str:
