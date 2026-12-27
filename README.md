@@ -48,7 +48,7 @@ It is a few kilobytes, sharp at every size, follows the light or dark theme and 
 **In GitHub Actions**, after your program has been built:
 
 ```yaml
-- uses: Kislovkyi/rehearse@v1
+- uses: Kislovkyi/rehearse@main
 ```
 
 ## Options
