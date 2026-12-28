@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from rehearse.markdown import MarkdownError, find, update, write
+from rehearse.markdown import MarkdownError, find, unfinished, update, write
 
 README = """\
 # tool
@@ -91,6 +91,27 @@ def test_loops_and_here_documents_have_several_lines():
     assert [c.text for c in example.commands] == ["for i in 1 2; do\n  echo $i\ndone", "cat <<EOF\n$ a\nEOF"]
     assert example.commands[0].output == ["1", "2"]
     assert example.commands[1].output == []
+
+
+@pytest.mark.parametrize(
+    ("command", "open_"),
+    [
+        ("echo a", False),
+        ("cat <<EOF", True),
+        ("cat <<-'EOF'\n\ta", True),
+        ("cat <<EOF\na\nEOF", False),
+        ("cat <<A; cat <<B\na\nA", True),
+        ("echo $((1 << 3)) 'a << b' <<< c", False),
+        ("echo 'a", True),
+        ("echo a |", True),
+        ("if true; then", True),
+        ("echo a \\", True),
+        ("echo )", False),  # wrong, but another line would not help
+        ("# note", False),
+    ],
+)
+def test_knows_when_the_shell_would_ask_for_more(command, open_):
+    assert unfinished(command) is open_
 
 
 def test_output_never_becomes_a_command():

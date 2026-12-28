@@ -44,7 +44,8 @@ def test_messages_of_the_shell_look_like_at_home():
     missing, folder, inner = outputs("does_not_exist", "cd /does_not_exist", "bash -c does_not_exist")
     assert missing == "bash: does_not_exist: command not found\n"
     assert folder == "bash: cd: /does_not_exist: No such file or directory\n"
-    assert inner == "bash: line 1: does_not_exist: command not found\n"
+    # that line is one of the example and stays, only bash 3.2 has never printed it
+    assert inner in ("bash: line 1: does_not_exist: command not found\n", "bash: does_not_exist: command not found\n")
 
 
 def test_the_language_does_not_depend_on_the_machine(monkeypatch):
