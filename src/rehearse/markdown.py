@@ -170,14 +170,23 @@ def unfinished(command: str) -> bool:
     if re.search(r"(?<!\\)(?:\\\\)*\\$", command):
         return True
     try:
-        check = subprocess.run(["bash", "-n", "-c", command], capture_output=True, text=True, env={"LC_ALL": "C"})
+        errors = _syntax_errors(command)
+        if "unexpected end of file" in errors or "unexpected EOF" in errors:
+            return True
+        # An open here-document swallows whatever comes next, even a mistake. New versions of bash
+        # warn about it, but the one on every Mac is from 2007.
+        return not errors.startswith("bash:") and not _syntax_errors(f"{command}\n)")
     except OSError:  # no bash, like in a browser: at least the quotes
         try:
             shlex.split(command, comments=True)
         except ValueError:
             return True
         return False
-    return any(sign in check.stderr for sign in ("unexpected end of file", "unexpected EOF", "here-document"))
+
+
+def _syntax_errors(script: str) -> str:
+    check = subprocess.run(["bash", "-n", "-c", script], capture_output=True, text=True, env={"LC_ALL": "C"})
+    return check.stderr if check.returncode else ""
 
 
 def write(commands: list[Command], indent: str = "") -> str:
