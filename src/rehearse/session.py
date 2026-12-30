@@ -47,7 +47,8 @@ def run(
     timeout: float = 60,
     directory: Path | None = None,
 ) -> list[Result]:
-    script = [setup, "__rehearse=0"]
+    # without the first line, bash knows aliases only when somebody types
+    script = ["shopt -s expand_aliases", setup, "__rehearse=0"]
     for i, command in enumerate(commands):
         script += [
             f"printf '\\033]7777;{i};\\007'",
