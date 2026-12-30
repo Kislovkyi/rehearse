@@ -6,11 +6,14 @@ animations decide when it can be seen. Without animations the finished session i
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from itertools import groupby
 from xml.sax import saxutils
 
-from .screen import WIDE, Cell, Style, cells
+from .screen import PLAIN, WIDE, Cell, Style, cells
 
 FONT = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace"
 SIZE = 14
@@ -61,8 +64,36 @@ def draw(
     prompt: str = "$",
     plays: int | None = None,
     transcript: str = "",
+    ignore: re.Pattern | None = None,
 ) -> str:
-    return _Drawing(columns, rows, prompt, plays).draw(scenes, transcript)
+    fingerprint = _fingerprint(scenes, [columns, rows, prompt, plays], ignore)
+    return _Drawing(columns, rows, prompt, plays).draw(scenes, transcript, fingerprint)
+
+
+def _fingerprint(scenes: list[Scene], options: list, ignore: re.Pattern | None) -> str:
+    """
+    Stands for everything that the drawing shows, colours included, without what the example ignores.
+    It does not depend on how things are drawn, so a new version of rehearse makes no drawing outdated.
+    """
+    text: list[str] = []
+    styles: list[Style] = []  # one for every character of the text
+    for scene in scenes:
+        typed = [(f"{'>' if i else '$'} {line}", PLAIN) for i, line in enumerate(scene.lines)]
+        for row in [*([line] for line in typed), *scene.output]:
+            for characters, style in [*row, ("\n", PLAIN)]:
+                text.append(characters)
+                styles += [style] * len(characters)
+    whole = "".join(text)
+    kept = [True] * len(whole)
+    for match in ignore.finditer(whole) if ignore else ():
+        kept[match.start() : match.end()] = [False] * len(match[0])
+    seen = [(style, character) for style, character, keep in zip(styles, whole, kept, strict=True) if keep]
+    look = [
+        # only what is set, so that a style can get more fields one day
+        [{name: value for name, value in asdict(style).items() if value not in (None, False)}, "".join(c for _, c in run)]
+        for style, run in groupby(seen, key=lambda pair: pair[0])
+    ]
+    return hashlib.sha256(json.dumps([options, look], sort_keys=True).encode()).hexdigest()[:16]
 
 
 def escape(text: str) -> str:
@@ -94,7 +125,7 @@ class _Drawing:
         self.y = 0
         self.scrolls: list[tuple[float, int]] = []
 
-    def draw(self, scenes: list[Scene], transcript: str) -> str:
+    def draw(self, scenes: list[Scene], transcript: str, fingerprint: str) -> str:
         for scene in scenes:
             for i, line in enumerate(scene.lines):
                 prompt = f"{self.prompt if i == 0 else '>'} "
@@ -110,7 +141,7 @@ class _Drawing:
                 self._line(self._row(row), self.clock + min(j * LINE, 1.2))
             self.clock += min(len(scene.output) * LINE, 1.2) + (0.9 + min(len(scene.output) * 0.14, 3))
         self._rest()
-        return self._file(transcript)
+        return self._file(transcript, fingerprint)
 
     # ── what happens ──────────────────────────────────────────────────────────────────
 
@@ -254,7 +285,7 @@ class _Drawing:
             style = f' style="fill:{colour}"'  # an attribute would lose against the rule for all text
         return (f'class="{" ".join(names)}"' if names else "") + style
 
-    def _file(self, transcript: str) -> str:
+    def _file(self, transcript: str, fingerprint: str) -> str:
         shown = min(self.y, self.rows or self.y)
         width = round(self.columns * WIDTH + 2 * PADDING)
         height = shown * HEIGHT + 2 * PADDING - 4
@@ -266,7 +297,7 @@ class _Drawing:
         else:
             moving = f'<g transform="translate(0 {PADDING - 2})">\n{moving}\n</g>'
         size = f'viewBox="0 0 {width} {height}" width="{width}" height="{height}"'
-        return f"""<svg xmlns="http://www.w3.org/2000/svg" {size} role="img">
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" {size} role="img" data-shows="{fingerprint}">
 <title>{escape(transcript.partition(chr(10))[0]) or "Terminal session"}</title>
 <desc xml:space="preserve">{escape(transcript)}</desc>
 <style>

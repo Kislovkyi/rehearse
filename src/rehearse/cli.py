@@ -102,17 +102,21 @@ def play(example: Example, path: Path, *, check: bool) -> bool:
         old = target.read_text(encoding="utf-8") if target.exists() else ""
         transcript = write(fresh).rstrip()
         settings = {name: example.options[name] for name in ("rows", "prompt", "plays") if name in example.options}
-        new = draw(scenes, columns=columns, transcript=transcript, **settings)
+        new = draw(scenes, columns=columns, transcript=transcript, ignore=example.ignore, **settings)
+        news = ""
         if not same(recorded(old), transcript, example.ignore):
-            if not example.block:
+            if example.block:
+                news = "is out of date" if check else "drawn"
+            else:
                 report(path, example, recorded(old) + "\n" if old else "", transcript + "\n", check)
-            elif not changed:
-                say(
-                    f"{path}:{example.line}: {example.drawing} " + ("is out of date" if check else "drawn"),
-                    "31" if check else "32",
-                )
+                changed = True
+        elif fingerprint(old) not in (None, fingerprint(new)):  # older drawings have none
+            news = "shows other colours or options" if check else "drawn again, the colours or options are new"
+        if news:
+            if not changed:
+                say(f"{path}:{example.line}: {example.drawing} {news}", "31" if check else "32")
             changed = True
-        if not check and (changed or (old != new and not example.ignore)):
+        if not check and (changed or not fingerprint(old) or (old != new and not example.ignore)):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(new, encoding="utf-8")
 
@@ -126,6 +130,12 @@ def recorded(drawing: str) -> str:
     """The session that a drawing shows. It is in there as text, also for screen readers."""
     description = re.search(r"<desc[^>]*>(.*?)</desc>", drawing, re.S)
     return unescape(description[1]) if description else ""
+
+
+def fingerprint(drawing: str) -> str | None:
+    """What stands for everything that a drawing shows, see drawing.py."""
+    shows = re.search(r'<svg[^>]* data-shows="(\w+)"', drawing)
+    return shows[1] if shows else None
 
 
 def same(before: str, after: str, ignore: re.Pattern | None) -> bool:
