@@ -70,6 +70,14 @@ def test_the_language_does_not_depend_on_the_machine(monkeypatch):
     assert outputs("echo $LC_ALL $GITHUB_ACTIONS")[0].endswith(".UTF-8\n")
 
 
+def test_colours_do_not_depend_on_the_machine(monkeypatch):
+    names = ["NO_COLOR", "FORCE_COLOR", "COLORTERM", "LS_COLORS", "TERM_PROGRAM"]
+    for name in names:
+        monkeypatch.setenv(name, "1")
+    assert outputs("echo " + "".join(f"[${name}]" for name in names)) == ["[][][][][]\n"]
+    assert outputs("echo $LS_COLORS", setup="export LS_COLORS=di=35") == ["di=35\n"]
+
+
 def test_a_command_that_closes_the_shell():
     with pytest.raises(SessionError, match="the shell ended during: exit 3"):
         run(["echo a", "exit 3", "echo b"])

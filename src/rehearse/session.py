@@ -65,10 +65,12 @@ def run(
         "GIT_PAGER": "cat",
         "PYTHONUNBUFFERED": "1",
     }
-    # the first two would turn off the colours that people see in their own terminal,
-    # and with the last one some programs write notes for GitHub into their output
-    for name in ("NO_COLOR", "CI", "GITHUB_ACTIONS"):
-        environment.pop(name, None)
+    # The same colours on every machine: NO_COLOR, COLORTERM, LS_COLORS and all the others belong to
+    # the terminal of whoever runs this. In a build many programs turn their colours off, and some
+    # write notes for GitHub into their output.
+    for name in list(environment):
+        if "COLOR" in name or name in ("TERM_PROGRAM", "TERM_PROGRAM_VERSION", "CI", "GITHUB_ACTIONS"):
+            del environment[name]
     # the same language and the same order of file names on every machine
     environment["LC_ALL"] = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
 
