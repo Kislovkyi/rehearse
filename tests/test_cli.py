@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from rehearse.cli import main, recorded
@@ -39,6 +41,49 @@ def test_a_drawing_can_be_out_of_date(readme):
     assert main(["--check", str(path)]) == 1
     assert main([str(path)]) == 0
     assert recorded((path.parent / "a.svg").read_text()) == "$ cat number\n2 < 3"
+
+
+def test_a_drawing_with_old_colours_is_out_of_date(readme, capsys):
+    path = readme(block("$ cat log\npassed", "a.svg "))
+    log, drawing = path.parent / "log", path.parent / "a.svg"
+    log.write_text("\x1b[32mpassed\x1b[0m\n")
+    assert main([str(path)]) == 0
+    assert main(["--check", str(path)]) == 0
+    before = drawing.read_text()
+
+    log.write_text("\x1b[31mpassed\x1b[0m\n")
+    capsys.readouterr()
+    assert main(["--check", str(path)]) == 1
+    assert "a.svg shows other colours or options" in capsys.readouterr().out
+    assert drawing.read_text() == before
+    assert main([str(path)]) == 0
+    assert "drawn again" in capsys.readouterr().out
+    assert main(["--check", str(path)]) == 0
+
+    # drawings that were made before there was a fingerprint are fine until something else changes
+    drawing.write_text(re.sub(' data-shows="[^"]*"', "", before))
+    assert main(["--check", str(path)]) == 0
+
+
+@pytest.mark.parametrize("option", ["columns=30", "rows=1", "prompt=%", "plays=1"])
+def test_a_drawing_with_old_options_is_out_of_date(readme, option):
+    path = readme("<!-- rehearse a.svg\n$ echo hi\n-->\n")
+    assert main([str(path)]) == 0
+    path.write_text(f"<!-- rehearse a.svg {option}\n$ echo hi\n-->\n")
+    assert main(["--check", str(path)]) == 1
+    assert main([str(path)]) == 0
+    assert main(["--check", str(path)]) == 0
+
+
+def test_colours_of_what_is_ignored_do_not_count(readme):
+    path = readme(block("$ cat log\nin 7 ms, passed", r'a.svg ignore="\d+ ms" '))
+    log = path.parent / "log"
+    log.write_text("in \x1b[32m7 ms\x1b[0m, passed\n")
+    assert main([str(path)]) == 0
+    log.write_text("in \x1b[31m9000 ms\x1b[0m, passed\n")
+    assert main(["--check", str(path)]) == 0
+    log.write_text("in \x1b[31m9000 ms\x1b[0m, \x1b[1mpassed\x1b[0m\n")
+    assert main(["--check", str(path)]) == 1
 
 
 def test_what_always_changes_can_be_ignored(readme):

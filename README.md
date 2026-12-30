@@ -43,7 +43,7 @@ $ ./hello world
 ![](docs/demo.svg)
 ```
 
-It is a few kilobytes, sharp at every size, follows the light or dark theme and stands still for people who prefer that. The text is in there as text, so screen readers can read it.
+It is a few kilobytes, sharp at every size, follows the light or dark theme and stands still for people who prefer that. The text is in there as text, so screen readers can read it. The check also notices when only the colours are different.
 
 **In GitHub Actions**, after your program has been built:
 
@@ -67,7 +67,7 @@ They go into the comment, like `<!-- rehearse docs/demo.svg columns=60 -->`.
 
 ## How it works
 
-- **One shell, one terminal.** All commands of a block run in the same bash, on a pseudo terminal, so programs show their colours, and `cd`, `$?` and aliases work. An invisible mark before and after each command tells their output apart. See [session.py](src/rehearse/session.py).
+- **One shell, one terminal.** All commands of a block run in the same bash, on a pseudo terminal, so programs show their colours, and `cd`, `$?` and aliases work. Language and colours do not depend on the machine. An invisible mark before and after each command tells their output apart. See [session.py](src/rehearse/session.py).
 - **What you see, not what was printed.** Progress bars rewrite their line. The output goes through a small terminal emulator, and only what is left on the screen counts. The tests compare every cell, colours included, with [pyte](https://github.com/selectel/pyte) on hundreds of random sequences. See [screen.py](src/rehearse/screen.py).
 - **No frames and no script in the drawing.** Every line is in the file once. A cover slides off the command while it is typed, and CSS decides when a line appears. See [drawing.py](src/rehearse/drawing.py).
 
