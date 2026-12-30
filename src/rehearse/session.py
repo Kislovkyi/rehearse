@@ -47,12 +47,14 @@ def run(
     timeout: float = 60,
     directory: Path | None = None,
 ) -> list[Result]:
-    script = [setup]
+    script = [setup, "__rehearse=0"]
     for i, command in enumerate(commands):
         script += [
             f"printf '\\033]7777;{i};\\007'",
+            "(exit $__rehearse) && :",  # $? belongs to the example, not to the mark that has just been printed
             f"eval {shlex.quote(command)}",
-            f"printf '\\033]7777;{i};%s\\007' $?",
+            "__rehearse=$?",
+            f"printf '\\033]7777;{i};%s\\007' $__rehearse",
         ]
     environment = os.environ | {
         "TERM": "xterm-256color",
