@@ -32,6 +32,13 @@ def test_a_command_sees_how_the_one_before_it_ended():
     assert outputs("(exit 3)", "true", "echo $?")[-1] == "0\n"
 
 
+def test_aliases():
+    assert outputs("alias hi='echo hello'", "hi you", "greet", setup="alias greet='echo welcome'")[1:] == [
+        "hello you\n",
+        "welcome\n",
+    ]
+
+
 def test_an_error_is_caught_where_it_happens():
     assert outputs("trap 'echo caught' ERR", "false", "true")[2] == ""
 
