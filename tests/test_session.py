@@ -27,6 +27,15 @@ def test_exit_codes():
     assert [r.code for r in run(["false", "exit_does_not_exist", "true"])] == [1, 127, 0]
 
 
+def test_a_command_sees_how_the_one_before_it_ended():
+    assert outputs("echo $?", "(exit 3)", "echo $?", "echo $?", setup="false") == ["0\n", "", "3\n", "0\n"]
+    assert outputs("(exit 3)", "true", "echo $?")[-1] == "0\n"
+
+
+def test_an_error_is_caught_where_it_happens():
+    assert outputs("trap 'echo caught' ERR", "false", "true")[2] == ""
+
+
 def test_waiting_for_input_ends():
     assert outputs("cat", "echo next") == ["", "next\n"]
 
