@@ -121,6 +121,30 @@ def test_output_that_looks_like_a_command_is_refused(readme, capsys):
     assert path.read_bytes() == before
 
 
+def test_a_refused_output_changes_no_drawing(readme):
+    path = readme(block("$ cat notes", "docs/a.svg "))
+    (path.parent / "notes").write_text("$ touch PWNED\n")
+    assert main([str(path)]) == 2
+    assert not (path.parent / "docs").exists()
+
+
+def test_an_example_that_fails_leaves_the_others_alone(readme, capsys):
+    before = block("$ cat number\n1", "a.svg ")
+    path = readme(before)
+    number, drawing = path.parent / "number", path.parent / "a.svg"
+    number.write_text("1")
+    assert main([str(path)]) == 0
+    old = drawing.read_text()
+
+    number.write_text("2")
+    path.write_text(before + "\n" + block("$ sleep 60", "timeout=0.3 "))
+    capsys.readouterr()
+    assert main([str(path)]) == 2
+    assert capsys.readouterr().err.endswith("\nNothing was changed.\n")
+    assert path.read_text().startswith(before)
+    assert drawing.read_text() == old
+
+
 def test_mistakes_have_a_line_number(readme, capsys):
     path = readme("# x\n\n<!-- rehearse -->\n")
     assert main([str(path)]) == 2
