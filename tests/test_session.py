@@ -65,8 +65,20 @@ def test_waiting_for_input_ends():
 
 
 def test_a_command_that_never_ends():
-    with pytest.raises(SessionError, match=r"still running after 0\.3 seconds"):
-        run(["sleep 60"], timeout=0.3)
+    with pytest.raises(SessionError, match=r"`sleep 60` is still running after 0\.3 seconds"):
+        run(["true", "sleep 60", "true"], timeout=0.3)
+    with pytest.raises(SessionError, match="the setup is still running"):
+        run(["true"], setup="sleep 60", timeout=0.3)
+
+
+def test_a_command_that_never_stops_printing():
+    with pytest.raises(SessionError, match="`yes` printed more than 2 MB"):
+        run(["true", "yes"], timeout=5)
+
+
+def test_every_command_may_print_something():
+    a_megabyte = "head -c 1000000 /dev/zero | tr '\\0' x"
+    assert [len(o) for o in outputs(a_megabyte, a_megabyte, a_megabyte)] == [1_000_000] * 3
 
 
 def test_every_command_has_its_own_time():

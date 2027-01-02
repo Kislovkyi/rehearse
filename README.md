@@ -71,7 +71,7 @@ They go into the comment, like `<!-- rehearse docs/demo.svg columns=60 -->`.
 - **What you see, not what was printed.** Progress bars rewrite their line. The output goes through a small terminal emulator, and only what is left on the screen counts. The tests compare every cell, colours included, with [pyte](https://github.com/selectel/pyte) on hundreds of random sequences. See [screen.py](src/rehearse/screen.py).
 - **No frames and no script in the drawing.** Every line is in the file once. A cover slides off the command while it is typed, and CSS decides when a line appears. See [drawing.py](src/rehearse/drawing.py).
 
-It is made for programs that print something and end. Programs that wait for keys, like editors, get none.
+It is made for programs that print something and end. Programs that wait for keys, like editors, get none, and a command that prints more than 2 MB is stopped.
 
 ## License
 

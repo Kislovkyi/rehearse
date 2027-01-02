@@ -27,6 +27,10 @@ OURS = re.compile(rf"{NAME}(?:: (?:eval: )?line \d+)?")
 """bash puts its name and the line in front of its messages. The line is one of our script, not of the example."""
 
 
+LIMIT = 2_000_000
+"""Bytes that one command may print. A progress bar needs some, but nobody reads a megabyte in a README."""
+
+
 class SessionError(Exception):
     pass
 
@@ -87,15 +91,13 @@ def run(
         os.close(theirs)
 
     try:
-        output = _read(ours, process, timeout)
+        output = _read(ours, process, timeout, commands)
     finally:
         os.close(ours)
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
         process.wait()
 
-    if output is None:
-        raise SessionError(f"still running after {timeout:g} seconds. Does a command wait for input?")
     return _split(commands, output)
 
 
@@ -118,8 +120,9 @@ def _correct(command: str) -> bool:
     return not check.returncode and not check.stderr  # an open here-document is only a warning
 
 
-def _read(terminal: int, process: subprocess.Popen, timeout: float) -> str | None:
+def _read(terminal: int, process: subprocess.Popen, timeout: float, commands: list[str]) -> str:
     data, until = bytearray(), time.monotonic() + timeout
+    start = 0  # of the output of the command that is running
     while True:
         ready, _, _ = select.select([terminal], [], [], 0.05)
         if ready:
@@ -130,13 +133,20 @@ def _read(terminal: int, process: subprocess.Popen, timeout: float) -> str | Non
             if not chunk:
                 break
             data += chunk
-            if b"\x1b]7777;" in data[-len(chunk) - 6 :]:
-                until = time.monotonic() + timeout  # the next command has its own time
+            if (mark := data.rfind(b"\x1b]7777;", max(0, len(data) - len(chunk) - 6))) >= 0:
+                until, start = time.monotonic() + timeout, mark  # the next command has its own time
+            if len(data) - start > LIMIT:
+                raise SessionError(f"{_running(data, commands)} printed more than {LIMIT // 1_000_000} MB. Does it ever end?")
         elif process.poll() is not None:
             break  # a process in the background may keep the terminal open
         if time.monotonic() > until:
-            return None
+            raise SessionError(f"{_running(data, commands)} is still running after {timeout:g} seconds. Does it wait for input?")
     return data.decode("utf-8", "replace")
+
+
+def _running(data: bytearray, commands: list[str]) -> str:
+    marks = MARK.findall(data.decode("utf-8", "replace"))
+    return f"`{commands[int(marks[-1][0])]}`" if marks else "the setup"
 
 
 def _split(commands: list[str], output: str) -> list[Result]:
