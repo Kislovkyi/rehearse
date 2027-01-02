@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .drawing import Scene, draw
-from .markdown import Command, Example, MarkdownError, find, update, write
+from .markdown import Command, Example, MarkdownError, find, lines, update, write
 from .screen import Screen
 from .session import SessionError, run
 
@@ -152,7 +152,7 @@ def same(before: str, after: str, ignore: re.Pattern | None) -> bool:
 
 def report(path: Path, example: Example, before: str, after: str, check: bool) -> None:
     say(f"{path}:{example.line}: " + ("out of date" if check else "updated"), "31" if check else "32")
-    difference = difflib.unified_diff(before.splitlines(), after.splitlines(), n=1, lineterm="")
+    difference = difflib.unified_diff(lines(before), lines(after), n=1, lineterm="")
     for i, line in enumerate(list(difference)[2:]):
         if not line.startswith("@"):
             say(f"  {line}".rstrip(), {"-": "31", "+": "32"}.get(line[0]))

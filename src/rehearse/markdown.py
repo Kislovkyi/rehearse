@@ -18,6 +18,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 COMMENT = re.compile(r"^(?P<indent>[ \t]*)<!--[ \t]*rehearse\b(?P<options>[^\n]*?)(?:\n(?P<body>.*?))?-->[ \t]*$", re.M | re.S)
+LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
+"""By the rules of CommonMark. For str.splitlines a line also ends at U+2028 and seven other characters."""
 LANGUAGES = {"console", "shell-session", "sh-session", "terminal"}
 OPTIONS = {"columns": int, "rows": int, "timeout": float, "setup": str, "ignore": str, "prompt": str, "plays": int}
 LIMITS = {"columns": (20, 500), "rows": (1, 500), "timeout": (0.1, 86_400), "plays": (1, 1000)}
@@ -70,6 +72,10 @@ class Example:
         return re.compile(self.options["ignore"]) if self.options.get("ignore") else None
 
 
+def lines(text: str) -> list[str]:
+    return [line.rstrip("\r\n") for line in LINE.findall(text)]
+
+
 def find(source: str) -> list[Example]:
     examples = []
     blocks = list(_blocks(source))
@@ -96,7 +102,7 @@ def find(source: str) -> list[Example]:
 def _blocks(source: str) -> Iterator[Block]:
     """The fenced code blocks of the file, by the rules of CommonMark."""
     at, opening = 0, None
-    for line in source.splitlines(keepends=True):
+    for line in LINE.findall(source):
         text = line.strip()
         if opening is None:
             if match := re.match(r"(`{3,})([^`]*)$|(~{3,})(.*)$", text):
@@ -144,7 +150,7 @@ def _options(text: str, line: int) -> tuple[str | None, dict]:
 def parse(body: str, line: int = 0, indent: str = "") -> list[Command]:
     commands: list[Command] = []
     typing = False  # the command goes on in the next line
-    for raw in body.splitlines():
+    for raw in lines(body):
         text = raw.removeprefix(indent).rstrip()
         if typing:
             commands[-1].lines.append(text[2:] if text.startswith("> ") else "" if text == ">" else text)

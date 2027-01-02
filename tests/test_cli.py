@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 import pytest
 
@@ -110,6 +111,15 @@ def test_windows_line_ends_stay(readme):
     path.write_bytes(("Text\n\n" + block("$ echo hi\nold")).replace("\n", "\r\n").encode())
     assert main([str(path)]) == 0
     assert path.read_bytes() == ("Text\n\n" + block("$ echo hi\nhi")).replace("\n", "\r\n").encode()
+
+
+def test_an_update_is_enough_for_any_character(readme):
+    path = readme(block("$ cat notes", "a.svg "))
+    # controls, formats and all kinds of space
+    unusual = [c for c in map(chr, range(0x10000)) if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp", "Zs")]
+    (path.parent / "notes").write_text("\n".join(f"a{c}b" for c in unusual), newline="")
+    assert main([str(path)]) == 0
+    assert main(["--check", str(path)]) == 0
 
 
 def test_output_that_looks_like_a_command_is_refused(readme, capsys):
