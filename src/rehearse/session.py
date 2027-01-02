@@ -50,13 +50,7 @@ def run(
     # without the first line, bash knows aliases only when somebody types
     script = ["shopt -s expand_aliases", setup, "__rehearse=0"]
     for i, command in enumerate(commands):
-        script += [
-            f"printf '\\033]7777;{i};\\007'",
-            "(exit $__rehearse) && :",  # $? belongs to the example, not to the mark that has just been printed
-            f"eval {shlex.quote(command)}",
-            "__rehearse=$?",
-            f"printf '\\033]7777;{i};%s\\007' $__rehearse",
-        ]
+        script += [_mark(i, before=True), command if _correct(command) else f"eval {shlex.quote(command)}", _mark(i)]
     environment = os.environ | {
         "TERM": "xterm-256color",
         "COLUMNS": str(columns),
@@ -105,6 +99,25 @@ def run(
     return _split(commands, output)
 
 
+def _mark(i: int, *, before: bool = False) -> str:
+    """
+    One line of the script that says where a command begins or ends. The example must not notice it:
+    $? stays what it was, and set -x writes about it to where the errors of this line go.
+    """
+    if before:
+        return f"{{ printf '\\033]7777;{i};\\007'; (exit $__rehearse) && :; }} 2>/dev/null"
+    return f"{{ __rehearse=$?; printf '\\033]7777;{i};%s\\007' $__rehearse; }} 2>/dev/null"
+
+
+def _correct(command: str) -> bool:
+    """A mistake would end the whole script, so it goes through eval. That is not the rule, because set -x shows it."""
+    try:
+        check = subprocess.run(["bash", "-n", "-c", command], capture_output=True)
+    except FileNotFoundError:
+        return True  # without bash nothing runs anyway
+    return not check.returncode and not check.stderr  # an open here-document is only a warning
+
+
 def _read(terminal: int, process: subprocess.Popen, timeout: float) -> str | None:
     data, until = bytearray(), time.monotonic() + timeout
     while True:
@@ -134,6 +147,7 @@ def _split(commands: list[str], output: str) -> list[Result]:
         if len(mine) < 2:
             last = output[mine[0].end() if mine else 0 :].strip()
             raise SessionError(f"the shell ended during: {command}" + (f"\n{last}" if last else ""))
-        text = OURS.sub("bash", output[mine[0].end() : mine[1].start()])
+        text = output[mine[0].end() : mine[1].start()].replace(f"{_mark(i)}\r\n", "")  # set -v shows what bash reads
+        text = OURS.sub("bash", text)
         results.append(Result(command, text, int(mine[1][2])))
     return results
