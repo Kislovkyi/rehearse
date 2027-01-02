@@ -59,20 +59,27 @@ def rehearse(path: Path, *, check: bool) -> bool:
         print(f"{path}: no examples. Put <!-- rehearse --> above a console block.")
         return False
     outdated = False
+    drawings: dict[Path, str] = {}
     for example in examples:
         try:
-            changed = play(example, path, check=check)
+            outdated |= play(example, path, drawings, check=check)
         except SessionError as error:
-            raise SessionError(f"line {example.line}: {error}") from None
-        outdated |= changed
+            # the terminal may already say that an example before this one is updated
+            undone = "\nNothing was changed." if outdated and not check else ""
+            raise SessionError(f"line {example.line}: {error}{undone}") from None
     if not check:
         new = update(source, examples)
+        # Not before this line: the text and its drawings belong together, so all of them are written or none.
+        for target, drawing in drawings.items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(drawing, encoding="utf-8")
         if new != source:
             path.write_bytes((new.replace("\n", "\r\n") if windows else new).encode("utf-8"))
     return outdated
 
 
-def play(example: Example, path: Path, *, check: bool) -> bool:
+def play(example: Example, path: Path, drawings: dict[Path, str], *, check: bool) -> bool:
+    """Runs one example and says what is new. Drawings that have to be written are added to the others."""
     columns = example.options.get("columns", 80)
     results = run(
         [c.text for c in example.commands],
@@ -116,9 +123,8 @@ def play(example: Example, path: Path, *, check: bool) -> bool:
             if not changed:
                 say(f"{path}:{example.line}: {example.drawing} {news}", "31" if check else "32")
             changed = True
-        if not check and (changed or not fingerprint(old) or (old != new and not example.ignore)):
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(new, encoding="utf-8")
+        if changed or not fingerprint(old) or (old != new and not example.ignore):
+            drawings[target] = new
 
     if not changed:
         count = len(example.commands)
