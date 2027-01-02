@@ -39,6 +39,23 @@ def test_aliases():
     ]
 
 
+def test_tracing_shows_only_the_example():
+    assert outputs("set -x", "echo hi; (exit 3)", "echo $?", "set +x", "echo hi") == [
+        "",
+        "+ echo hi\nhi\n+ exit 3\n",
+        "+ echo 3\n3\n",
+        "+ set +x\n",
+        "hi\n",
+    ]
+    assert outputs("set -v", "echo hi") == ["", "echo hi\nhi\n"]
+
+
+def test_a_mistake_does_not_end_the_session():
+    mistake, after = outputs("echo )", "echo $?")
+    assert mistake.startswith("bash: ") and "syntax error" in mistake
+    assert after.strip() not in ("", "0")
+
+
 def test_an_error_is_caught_where_it_happens():
     assert outputs("trap 'echo caught' ERR", "false", "true")[2] == ""
 
