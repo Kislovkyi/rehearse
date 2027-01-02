@@ -50,10 +50,7 @@ def main(arguments: list[str] | None = None) -> int:
 
 def rehearse(path: Path, *, check: bool) -> bool:
     """Runs every example of a file. Returns whether anything was out of date."""
-    original = path.read_bytes().decode("utf-8")
-    # work on plain line ends, and give every file back the ones it had
-    windows = "\r\n" in original and original.count("\r\n") == original.count("\n")
-    source = original.replace("\r\n", "\n") if windows else original
+    source = path.read_bytes().decode("utf-8")  # read_text would change the line ends
     examples = find(source)
     if not examples:
         print(f"{path}: no examples. Put <!-- rehearse --> above a console block.")
@@ -74,7 +71,7 @@ def rehearse(path: Path, *, check: bool) -> bool:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(drawing, encoding="utf-8")
         if new != source:
-            path.write_bytes((new.replace("\n", "\r\n") if windows else new).encode("utf-8"))
+            path.write_bytes(new.encode("utf-8"))
     return outdated
 
 
