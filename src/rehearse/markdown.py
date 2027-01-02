@@ -17,7 +17,9 @@ import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-COMMENT = re.compile(r"^(?P<indent>[ \t]*)<!--[ \t]*rehearse\b(?P<options>[^\n]*?)(?:\n(?P<body>.*?))?-->[ \t]*$", re.M | re.S)
+COMMENT = re.compile(r"^\ufeff?[ \t]*<!--[ \t]*rehearse\b(?P<options>[^\n]*?)(?:\n(?P<body>.*?))?-->[ \t]*\r?$", re.M | re.S)
+"""Whatever this does not find is not run, and a check that runs nothing passes. So it is not strict
+about a byte order mark and about line ends, which can be mixed in one file."""
 LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 """By the rules of CommonMark. For str.splitlines a line also ends at U+2028 and seven other characters."""
 LANGUAGES = {"console", "shell-session", "sh-session", "terminal"}
@@ -214,6 +216,8 @@ def update(source: str, examples: list[Example]) -> str:
             if longer := _longer_fence(body, block.fence):
                 opening = opening.replace(block.fence, longer, 1)
                 closing = closing.replace(closing.strip(), longer, 1)
+            if opening.endswith("\r\n"):
+                body = body.replace("\n", "\r\n")
             new = new[: block.start] + opening + body + closing + new[block.end :]
     _verify(new, examples)
     return new

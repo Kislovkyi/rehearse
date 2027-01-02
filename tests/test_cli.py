@@ -113,6 +113,17 @@ def test_windows_line_ends_stay(readme):
     assert path.read_bytes() == ("Text\n\n" + block("$ echo hi\nhi")).replace("\n", "\r\n").encode()
 
 
+@pytest.mark.parametrize("start", ["# x\n\r\n", "\ufeff"])
+def test_an_example_is_found_in_an_unusual_file(readme, start):
+    example = block("$ echo hi\nold").replace("\n", "\r\n")
+    path = readme("")
+    path.write_bytes((start + example).encode())
+    assert main(["--check", str(path)]) == 1
+    assert main([str(path)]) == 0
+    assert path.read_bytes() == (start + example.replace("old", "hi")).encode()
+    assert main(["--check", str(path)]) == 0
+
+
 def test_an_update_is_enough_for_any_character(readme):
     path = readme(block("$ cat notes", "a.svg "))
     # controls, formats and all kinds of space
