@@ -54,6 +54,12 @@ def test_indented_block_in_a_list():
     assert update(source, [example]) == "- step\n\n  <!-- rehearse -->\n  ```console\n  $ a\n  new\n\n  x\n  ```\n"
 
 
+@pytest.mark.parametrize("character", "\v\f\x1c\x1d\x1e\x85\u2028\u2029")
+def test_a_line_ends_only_where_markdown_ends_it(character):
+    (example,) = find(f"<!-- rehearse -->\n```console\n$ a\nb{character}$ c\n```\n")
+    assert [(c.text, c.output) for c in example.commands] == [("a", [f"b{character}$ c"])]
+
+
 def test_an_example_that_is_quoted_is_not_run():
     assert find("````markdown\n<!-- rehearse -->\n```console\n$ a\n```\n````\n") == []
 
